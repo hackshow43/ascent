@@ -593,7 +593,10 @@
   }
   let currentType = null;
   let calCursor = new Date(); calCursor.setDate(1);
-  const todayStr = () => new Date().toISOString().slice(0,10);
+  const pad2 = (n)=> String(n).padStart(2,'0');
+  const toLocalDateStr = (d)=> `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+  const localDateFromStr = (s)=> { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+  const todayStr = () => toLocalDateStr(new Date());
 
   async function loadAllData(){
     data = { sessions: [], tests: [], templates: {} };
@@ -1110,8 +1113,8 @@
     return new Date(dt.setDate(diff));
   }
   function isoWeekKey(dateStr){
-    const sow = startOfWeek(new Date(dateStr+'T00:00:00'));
-    return sow.toISOString().slice(0,10);
+    const sow = startOfWeek(localDateFromStr(dateStr));
+    return toLocalDateStr(sow);
   }
 
   function renderProgress(){
@@ -1134,17 +1137,17 @@
     const weekCounts = {};
     data.sessions.filter(s=>s.type!=='run').forEach(s=>{ const k=isoWeekKey(s.date); weekCounts[k]=(weekCounts[k]||0)+1; });
     let streak = 0;
-    let cursor = new Date(thisWeekKey+'T00:00:00');
+    let cursor = localDateFromStr(thisWeekKey);
     // only count current week if it's already met goal; otherwise start from last week
     if((weekCounts[thisWeekKey]||0) < WEEKLY_GOAL){ cursor.setDate(cursor.getDate()-7); }
     while(true){
-      const key = cursor.toISOString().slice(0,10);
+      const key = toLocalDateStr(cursor);
       if((weekCounts[key]||0) >= WEEKLY_GOAL){ streak++; cursor.setDate(cursor.getDate()-7); }
       else break;
     }
     document.getElementById('stat-streak').textContent = streak;
 
-    const daysLeft = Math.max(0, Math.ceil((new Date(GOAL_DATE) - new Date(todayStr())) / 86400000));
+    const daysLeft = Math.max(0, Math.ceil((localDateFromStr(GOAL_DATE) - localDateFromStr(todayStr())) / 86400000));
     document.getElementById('stat-days').textContent = daysLeft;
 
     renderAscentChart();
@@ -1192,14 +1195,14 @@
     const plotW = W-padL-padR, plotH = H-padT-padB;
 
     const tests = [...data.tests].sort((a,b)=>a.date.localeCompare(b.date));
-    const daysLeft = Math.max(1, Math.ceil((new Date(GOAL_DATE) - new Date(todayStr())) / 86400000));
+    const daysLeft = Math.max(1, Math.ceil((localDateFromStr(GOAL_DATE) - localDateFromStr(todayStr())) / 86400000));
     document.getElementById('ascent-countdown').textContent = daysLeft + 'd to Dec 31';
 
     // x domain: first test date (or today) to goal date
-    const startDate = tests.length ? new Date(tests[0].date) : new Date(todayStr());
-    const endDate = new Date(GOAL_DATE);
+    const startDate = tests.length ? localDateFromStr(tests[0].date) : localDateFromStr(todayStr());
+    const endDate = localDateFromStr(GOAL_DATE);
     const span = Math.max(1, endDate - startDate);
-    const xFor = (d) => padL + ((new Date(d) - startDate) / span) * plotW;
+    const xFor = (d) => padL + ((localDateFromStr(d) - startDate) / span) * plotW;
     const yFor = (reps) => padT + plotH - (Math.min(reps,GOAL_REPS)/GOAL_REPS)*plotH;
 
     let svgParts = [];
